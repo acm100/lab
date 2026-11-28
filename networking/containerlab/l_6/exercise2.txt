@@ -1,0 +1,83 @@
+- Routing table showing ECMP entries (2 next-hops per remote leaf subnet)
+docker exec -it clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 unicast route table of network instance default
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+|        Prefix        |  ID  |   Route   |     Route Owner     | Active  | Origin  | Metric |   Pref    |  Next-hop   |  Next-hop   |   Backup    |  Backup Next-  |
+|                      |      |   Type    |                     |         | Network |        |           |   (Type)    |  Interface  |  Next-hop   | hop Interface  |
+|                      |      |           |                     |         | Instanc |        |           |             |             |   (Type)    |                |
+|                      |      |           |                     |         |    e    |        |           |             |             |             |                |
++======================+======+===========+=====================+=========+=========+========+===========+=============+=============+=============+================+
+| 10.10.1.0/31         | 3    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.10.1.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/49.0      |             |                |
+| 10.10.1.1/32         | 3    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.10.2.0/31         | 4    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.10.2.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/50.0      |             |                |
+| 10.10.2.1/32         | 4    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.0/24         | 2    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.20.1.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/1.0       |             |                |
+| 10.20.1.1/32         | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.255/32       | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.20.2.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.1.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/49.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 10.10.2.0/3 | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect |             |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.3.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.1.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/49.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 10.10.2.0/3 | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect |             |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.4.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.1.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/49.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 10.10.2.0/3 | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect |             |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 routes total                    : 10
+IPv4 prefixes with active routes     : 10
+IPv4 prefixes with active ECMP routes: 3
+
+- Traceroute output fro mmultiple runs.
+docker exec clab-spine-leaf-bgp-host1 traceroute -n -w 2 10.20.4.2
+docker exec clab-spine-leaf-bgp-host1 traceroute -n -w 2 10.20.4.2
+docker exec clab-spine-leaf-bgp-host1 traceroute -n -w 2 10.20.4.2
+traceroute to 10.20.4.2 (10.20.4.2), 30 hops max, 60 byte packets
+ 1  10.20.1.1  0.718 ms  0.860 ms  0.853 ms
+ 2  10.10.1.0  1.149 ms  1.165 ms 10.10.2.0  1.221 ms
+ 3  10.10.1.7  1.692 ms  1.704 ms  1.704 ms
+ 4  10.20.4.2  0.998 ms  1.174 ms  1.424 ms
+traceroute to 10.20.4.2 (10.20.4.2), 30 hops max, 60 byte packets
+ 1  10.20.1.1  1.056 ms  0.594 ms  0.569 ms
+ 2  10.10.2.0  0.963 ms  0.965 ms  0.968 ms
+ 3  10.10.1.7  0.806 ms 10.10.2.7  0.775 ms  0.800 ms
+ 4  * * *
+ 5  * * *
+ 6  * * *
+ 7  * * *
+ 8  * * *
+ 9  * 10.20.4.2  3.099 ms  3.121 ms
+traceroute to 10.20.4.2 (10.20.4.2), 30 hops max, 60 byte packets
+ 1  10.20.1.1  0.563 ms  0.545 ms  0.546 ms
+ 2  10.10.2.0  1.180 ms  1.185 ms 10.10.1.0  1.132 ms
+ 3  10.10.1.7  0.767 ms 10.10.2.7  0.803 ms 10.10.1.7  0.767 ms
+ 4  * * *
+ 5  * * *
+ 6  * * *
+ 7  * * *
+ 8  * * *
+ 9  * 10.20.4.2  2.137 ms  2.470 ms
+
+ - Answers to the 3 questions above.
+ Hops between two hosts: 4 (host, leaf, spine, leaf, host). That's 4 links, and traceroute shows 4 lines. It's the same for any pair of hosts on different leaves.
+Equal-cost paths between two leaves: 2, one through each spine.
+A third spine: each leaf gets a third uplink, so aggregate bandwidth between leaves rises by 50% (from 2 to 3 paths) and there are 3 ECMP paths. One catch: maximum-paths is 2 in this lab, so you'd have to raise it to 3, or the leaves would still use only 2 of the 3 paths.

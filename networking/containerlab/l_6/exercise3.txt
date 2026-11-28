@@ -1,0 +1,104 @@
+- Ping output showing brief loss then recovery.
+
+docker exec clab-spine-leaf-bgp-host1 ping -c 10 -i 1 10.20.4.2
+PING 10.20.4.2 (10.20.4.2) 56(84) bytes of data.
+64 bytes from 10.20.4.2: icmp_seq=1 ttl=61 time=0.619 ms
+64 bytes from 10.20.4.2: icmp_seq=2 ttl=61 time=1.40 ms
+64 bytes from 10.20.4.2: icmp_seq=3 ttl=61 time=1.44 ms
+64 bytes from 10.20.4.2: icmp_seq=4 ttl=61 time=1.50 ms
+64 bytes from 10.20.4.2: icmp_seq=5 ttl=61 time=0.915 ms
+64 bytes from 10.20.4.2: icmp_seq=6 ttl=61 time=1.41 ms
+64 bytes from 10.20.4.2: icmp_seq=7 ttl=61 time=1.56 ms
+64 bytes from 10.20.4.2: icmp_seq=8 ttl=61 time=1.16 ms
+64 bytes from 10.20.4.2: icmp_seq=9 ttl=61 time=0.676 ms
+64 bytes from 10.20.4.2: icmp_seq=10 ttl=61 time=1.13 ms
+
+--- 10.20.4.2 ping statistics ---
+10 packets transmitted, 10 received, 0% packet loss, time 9066ms
+rtt min/avg/max/mdev = 0.619/1.179/1.557/0.324 ms
+
+- Routing table before/after showing ECMP path count change (2 -> 1 -> 2).
+
+- Before:
+
+docker exec -it clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 unicast route table of network instance default
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+|        Prefix        |  ID  |   Route   |     Route Owner     | Active  | Origin  | Metric |   Pref    |  Next-hop   |  Next-hop   |   Backup    |  Backup Next-  |
+|                      |      |   Type    |                     |         | Network |        |           |   (Type)    |  Interface  |  Next-hop   | hop Interface  |
+|                      |      |           |                     |         | Instanc |        |           |             |             |   (Type)    |                |
+|                      |      |           |                     |         |    e    |        |           |             |             |             |                |
++======================+======+===========+=====================+=========+=========+========+===========+=============+=============+=============+================+
+| 10.10.2.0/31         | 4    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.10.2.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/50.0      |             |                |
+| 10.10.2.1/32         | 4    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.0/24         | 2    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.20.1.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/1.0       |             |                |
+| 10.20.1.1/32         | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.255/32       | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.20.2.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.3.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.4.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 routes total                    : 8
+IPv4 prefixes with active routes     : 8
+IPv4 prefixes with active ECMP routes: 0
+
+- After:
+
+docker exec -it clab-spine-leaf-bgp-leaf1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 unicast route table of network instance default
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+|        Prefix        |  ID  |   Route   |     Route Owner     | Active  | Origin  | Metric |   Pref    |  Next-hop   |  Next-hop   |   Backup    |  Backup Next-  |
+|                      |      |   Type    |                     |         | Network |        |           |   (Type)    |  Interface  |  Next-hop   | hop Interface  |
+|                      |      |           |                     |         | Instanc |        |           |             |             |   (Type)    |                |
+|                      |      |           |                     |         |    e    |        |           |             |             |             |                |
++======================+======+===========+=====================+=========+=========+========+===========+=============+=============+=============+================+
+| 10.10.1.0/31         | 3    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.10.1.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/49.0      |             |                |
+| 10.10.1.1/32         | 3    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.10.2.0/31         | 4    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.10.2.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/50.0      |             |                |
+| 10.10.2.1/32         | 4    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.0/24         | 2    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.20.1.1   | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/1.0       |             |                |
+| 10.20.1.1/32         | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.20.1.255/32       | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.20.2.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.3.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
+| 10.20.4.0/24         | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.10.2.0/3 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | 1 (indirect | 1/50.0      |             |                |
+|                      |      |           |                     |         |         |        |           | /local)     |             |             |                |
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 routes total                    : 10
+IPv4 prefixes with active routes     : 10
+IPv4 prefixes with active ECMP routes: 0
+
+- Explanation of fabric resilience: why losing a spine degrades capacity but not connectivity.
+
+A spine-leaf fabric maintains full reachability during a spine failure because every leaf switch connects directly to every spine switch in a redundant Clos topology. Under normal conditions, leaf switches use BGP and Equal-Cost Multi-Path (ECMP) routing to load-balance traffic evenly across all available spines. When spine1 fails, link-down detection triggers leaf1 to withdraw the failed next-hop and immediately shift all traffic onto the surviving path through spine2. Because every leaf still has a valid physical and Layer 3 route to every other leaf, no hosts become isolated. However, losing one of the two spines cuts the total cross-fabric uplink bandwidth by 50%, meaning the network gracefully degrades in capacity rather than suffering an outage.
+
+
