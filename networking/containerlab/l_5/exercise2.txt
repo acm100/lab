@@ -1,0 +1,48 @@
+- Before/after traceroute output.
+- Before:
+docker exec clab-dynamic-routing-bgp-host2 traceroute -n -w 2 10.1.5.2
+traceroute to 10.1.5.2 (10.1.5.2), 30 hops max, 60 byte packets
+ 1  10.1.4.1  1.261 ms  1.228 ms  1.214 ms
+ 2  10.1.5.2  0.504 ms  0.612 ms  0.634 ms
+
+- After:
+docker exec clab-dynamic-routing-bgp-host2 traceroute -n -w 2 10.1.5.2
+traceroute to 10.1.5.2 (10.1.5.2), 30 hops max, 60 byte packets
+ 1  10.1.4.1  1.261 ms  1.228 ms  1.214 ms
+ 2  10.1.6.2  1.215 ms  1.219 ms  1.232 ms
+ 3  10.1.5.2  0.504 ms  0.612 ms  0.634 ms
+
+
+- BGP route detail showing two paths with different AS path lengths.
+ocker exec -it clab-dynamic-routing-bgp-srl2 sr_cli -c "show network-instance default protocols bgp routes ipv4 summary"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Show report for the BGP route table of network-instance "default"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Status codes: u=used, *=valid, >=best, x=stale, b=backup
+Origin codes: i=IGP, e=EGP, ?=incomplete
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++-------+-------------------+----------------------------+-------+-------+------------------------------------------------------+
+| Statu |      Network      |          Next Hop          |  MED  | LocPr |                       Path Val                       |
+|   s   |                   |                            |       |  ef   |                                                      |
++=======+===================+============================+=======+=======+======================================================+
+| u*>   | 10.1.1.0/24       | 10.1.2.1                   |       |       | [65001] i                                            |
+| *     | 10.1.1.0/24       | 10.1.6.2                   |       |       | [65003, 65001] i                                     |
+| u*>   | 10.1.2.0/24       | 0.0.0.0                    |       |       |  i                                                   |
+| *     | 10.1.2.0/24       | 10.1.2.1                   |       |       | [65001] i                                            |
+| *     | 10.1.2.0/24       | 10.1.6.2                   |       |       | [65003, 65001] i                                     |
+| u*>   | 10.1.3.0/24       | 10.1.2.1                   |       |       | [65001] i                                            |
+| *     | 10.1.3.0/24       | 10.1.6.2                   |       |       | [65003] i                                            |
+| u*>   | 10.1.4.0/24       | 0.0.0.0                    |       |       |  i                                                   |
+| *     | 10.1.5.0/24       | 10.1.2.1                   |       |       | [65001, 65003] i                                     |
+| u*>   | 10.1.5.0/24       | 10.1.6.2                   |       |       | [65003] i                                            |
+| u*>   | 10.1.6.0/24       | 0.0.0.0                    |       |       |  i                                                   |
+| *     | 10.1.6.0/24       | 10.1.6.2                   |       |       | [65003] i                                            |
++-------+-------------------+----------------------------+-------+-------+------------------------------------------------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+12 received BGP routes: 6 used, 12 valid, 0 stale
+6 available destinations: 6 with ECMP multipaths
+
+
+- Explanation of which best path algorithm step decided the winner.
+
+After the srl2-srl3 session came up, srl2 received two BGP paths for 10.1.5.0/24: one from srl1 with an AS path through two ASes, and one directly from srl3 with an AS path of one AS. The best path algorithm compares local preference first, and both paths had the same value (the default), so that step did not decide. The next step, AS path length, did: the shorter path (1 AS) beats the longer one (2 ASes), so srl2 chose the direct path via srl3. That is why the traceroute dropped from three router hops to two.

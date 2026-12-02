@@ -1,0 +1,23 @@
+- BGP neighbor output showing non-established state.
+
+docker exec -it clab-dynamic-routing-bgp-srl2 sr_cli -c "show network-instance default protocols bgp neighbor"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+BGP neighbor summary for network-instance "default"
+Flags: S static, D dynamic, L discovered by LLDP, B BFD enabled, - disabled, * slow
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++-------------------+----------------------------+-------------------+-------+----------+---------------+---------------+--------------+----------------------------+
+|     Net-Inst      |            Peer            |       Group       | Flags | Peer-AS  |     State     |    Uptime     |   AFI/SAFI   |       [Rx/Active/Tx]       |
++===================+============================+===================+=======+==========+===============+===============+==============+============================+
+| default           | 10.1.2.1                   | ebgp-peers        | S     | 65099    | active        | -             |              |                            |
+| default           | 10.1.6.2                   | ebgp-peers        | S     | 65003    | established   | 0d:0h:41m:20s | ipv4-unicast | [5/3/3]                    |
++-------------------+----------------------------+-------------------+-------+----------+---------------+---------------+--------------+----------------------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Summary:
+2 configured neighbors, 1 configured sessions are established, 0 disabled peers
+0 dynamic peers
+
+- Explanation of AS mismatch.
+
+In eBGP, each router is configured with the AS number it expects its neighbor to have (peer-as). During session setup, the neighbor states its real AS in the OPEN message, and the receiver checks it against the configured value. After I set peer-as 65099 on srl2, srl1 still announced 65001, the values did not match, and srl2 rejected the session. The session dropped out of established and cycled through connect and active, so srl2 lost the routes learned from srl1. Restoring peer-as 65001 let the session establish again and the routes returned.
+

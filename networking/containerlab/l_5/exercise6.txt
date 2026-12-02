@@ -1,0 +1,49 @@
+- Routing table showing static type for 10.1.4.0/24 with the wrong next-hop.
+
+ocker exec -it clab-dynamic-routing-bgp-srl1 sr_cli -c "show network-instance default route-table ipv4-unicast summary"
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 unicast route table of network instance default
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+|        Prefix        |  ID  |   Route   |     Route Owner     | Active  | Origin  | Metric |   Pref    |  Next-hop   |  Next-hop   |   Backup    |  Backup Next-  |
+|                      |      |   Type    |                     |         | Network |        |           |   (Type)    |  Interface  |  Next-hop   | hop Interface  |
+|                      |      |           |                     |         | Instanc |        |           |             |             |   (Type)    |                |
+|                      |      |           |                     |         |    e    |        |           |             |             |             |                |
++======================+======+===========+=====================+=========+=========+========+===========+=============+=============+=============+================+
+| 10.1.1.0/24          | 2    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.1.1.1    | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/1.0       |             |                |
+| 10.1.1.1/32          | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.1.1.255/32        | 2    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.1.2.0/24          | 3    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.1.2.1    | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/2.0       |             |                |
+| 10.1.2.1/32          | 3    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.1.2.255/32        | 3    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.1.3.0/24          | 4    | local     | net_inst_mgr        | True    | default | 0      | 0         | 10.1.3.1    | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (direct)    | 1/3.0       |             |                |
+| 10.1.3.1/32          | 4    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        | None        |             |                |
+|                      |      |           |                     |         |         |        |           | (extract)   |             |             |                |
+| 10.1.3.255/32        | 4    | host      | net_inst_mgr        | True    | default | 0      | 0         | None        |             |             |                |
+|                      |      |           |                     |         |         |        |           | (broadcast) |             |             |                |
+| 10.1.4.0/24          | 0    | static    | static_route_mgr    | True    | default | 1      | 5         | 10.1.3.0/24 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (indirect/l | 1/3.0       |             |                |
+|                      |      |           |                     |         |         |        |           | ocal)       |             |             |                |
+| 10.1.5.0/24          | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.1.3.0/24 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (indirect/l | 1/3.0       |             |                |
+|                      |      |           |                     |         |         |        |           | ocal)       |             |             |                |
+| 10.1.6.0/24          | 0    | bgp       | bgp_mgr             | True    | default | 0      | 170       | 10.1.2.0/24 | ethernet-   |             |                |
+|                      |      |           |                     |         |         |        |           | (indirect/l | 1/2.0       |             |                |
+|                      |      |           |                     |         |         |        |           | ocal)       |             |             |                |
++----------------------+------+-----------+---------------------+---------+---------+--------+-----------+-------------+-------------+-------------+----------------+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+IPv4 routes total                    : 12
+IPv4 prefixes with active routes     : 12
+IPv4 prefixes with active ECMP routes: 0
+
+- Explanation of why static routes (admin distance 5) beat BGP routes (admin distance 170).
+
+When two routes exist for the same prefix from different sources, the router installs the one with the lowest route preference. In SR Linux, a static route has preference 5 and an eBGP route has 170, so the static route to 10.1.4.0/24 via srl3 won and the correct BGP route via srl2 was not used. BGP itself kept working: all sessions stayed established and the BGP route was still received, but it was not the active route. This shows that a healthy routing protocol cannot fix a bad manually configured route, and stale static routes should be removed when moving to dynamic routing.
+
