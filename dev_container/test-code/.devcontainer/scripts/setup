@@ -1,3 +1,19 @@
 #!/bin/bash
 
-/usr/local/bin/mise trust /workspaces/devcontainer/mise.toml
+set -euo pipefail
+
+/usr/local/bin/mise trust /workspaces/test-code/mise.toml && /usr/local/bin/mise install
+
+export PATH="$HOME/.local/bin:$PATH"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+
+if command -v chezmoi >/dev/null; then
+	CHEZMOI=chezmoi
+elif command -v mise >/dev/null && mise which chezmoi >/dev/null 2>&1; then
+	CHEZMOI="$(mise which chezmoi)"
+else
+	sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+	CHEZMOI="$HOME/.local/bin/chezmoi"
+fi
+
+"$CHEZMOI" apply -S "$SRC"
